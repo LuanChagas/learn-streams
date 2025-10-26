@@ -1,0 +1,103 @@
+<script lang="ts" setup>
+import ErrorComponent from '~/components/errorComponent.vue'
+
+
+const { data, error } = await useFetch('/streamsDetails')
+const downloadError = ref<string>("");
+const chunks = ref<Uint8Array[]>([])
+const receivedLength = ref(0);
+
+const size = computed(()=>{
+  return data.value?.size ?? 0
+})
+
+
+const displayReceived = computed(()=>{
+  return (receivedLength.value / (1024 * 1024)).toFixed(2)
+})
+
+const displaySize = computed(() => {
+  return (size.value / (1024 * 1024)).toFixed(2)
+})
+
+
+const mediaChunck = computed(()=>{
+  if(chunks.value.length === 0) return 0
+  const totalChuncks = chunks.value.length
+  const sumTotal = chunks.value.reduce((acc,cur)=> acc + cur.length,0)
+  return ((sumTotal / 1024) / totalChuncks).toFixed(2)
+})
+
+const download = async ()=>{
+  reset()
+  try {
+    const response = await fetch('/streamsDownload');
+    if (!response.ok) throw new Error("Erro no download")
+
+    const reader = response.body?.getReader()
+    if (!reader) throw new Error('Erro no download')
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.value.push(value)
+      receivedLength.value += value.length
+    }
+  } catch (error) {
+    console.log(error)
+    downloadError.value = error instanceof Error ? error.message : 'Erro desconhecido no download'
+  }
+  
+}
+
+const reset  = () =>{
+  chunks.value = []
+  receivedLength.value = 0
+}
+</script>
+<template>
+  <div class="min-h-screen flex flex-col items-center justify-center bg-gray-900 p-4 gap-6">
+    <template v-if="error || downloadError">
+      <ErrorComponent :message="error ? error.data.message : downloadError" />
+    </template>
+    <template v-else>
+      <UCard class="w-full max-w-3xl border-2 border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.5)]">
+        <template #header>
+          <h2 class="text-2xl font-bold text-center text-white">Informações do Arquivo</h2>
+        </template>
+
+        <div class="space-y-6">
+          <div class="flex justify-between items-center p-4 bg-gray-800 rounded-lg">
+            <span class="text-gray-300 font-medium text-lg">Tamanho Total:</span>
+            <span class="text-green-400 font-bold text-lg">{{ displaySize }} MB</span>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="text-gray-300 font-medium text-lg">Progresso:</span>
+            </div>
+            <UProgress v-model="receivedLength" :max="size" color="success" size="lg" status />
+            <div class="text-center text-gray-400 text-sm"> {{ displayReceived }} MB de {{ displaySize }} MB</div>
+          </div>
+
+          <div class="flex justify-between items-center p-4 bg-gray-800 rounded-lg">
+            <span class="text-gray-300 font-medium text-lg">Total de Chunks:</span>
+            <span class="text-green-400 font-bold text-lg">{{ chunks.length }}</span>
+          </div>
+
+          <div class="flex justify-between items-center p-4 bg-gray-800 rounded-lg">
+            <span class="text-gray-300 font-medium text-lg">Média por Chunk:</span>
+            <span class="text-green-400 font-bold text-lg">{{ mediaChunck }} KB</span>
+          </div>
+        </div>
+      </UCard>
+
+      <UButton color="success" size="xl" class="px-12 py-3 text-lg font-semibold" @click="download">
+        Iniciar Download
+      </UButton>
+    </template>
+  </div>
+</template>
+
+
+<style></style>
