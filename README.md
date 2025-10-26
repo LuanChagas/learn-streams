@@ -19,6 +19,8 @@ npm install
    ```
 3. Coloque o arquivo na pasta `server/assets/`
 
+> **⚠️ Observação:** Por enquanto, apenas vídeos no formato **MP4** funcionarão no projeto.
+
 ### 3. Inicie o servidor de desenvolvimento:
 
 ```bash
