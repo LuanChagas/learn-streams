@@ -1,3 +1,4 @@
+
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
@@ -24,4 +25,10 @@ export async function getFileStats() {
       message: 'Ocorreu um erro inesperado ao acessar o arquivo.',
     });
   }
+}
+
+export const getByteValue = (value:string | undefined) =>{
+  if(!value) return 0
+  const arr = value.split("=")
+  return parseInt(arr[1])
 }

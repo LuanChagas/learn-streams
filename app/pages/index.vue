@@ -6,7 +6,7 @@ const { data, error } = await useFetch('/streamsDetails')
 const downloadError = ref<string>("");
 const chunks = ref<Uint8Array[]>([])
 const receivedLength = ref(0);
-
+const isPause = ref(false)
 const size = computed(()=>{
   return data.value?.size ?? 0
 })
@@ -29,20 +29,35 @@ const mediaChunck = computed(()=>{
 })
 
 const download = async ()=>{
-  reset()
   try {
-    const response = await fetch('/streamsDownload');
+    const response = await fetch('/streamsDownload', {
+      headers: {
+        'Range': `bytes=${receivedLength.value}-`
+      }
+    });
     if (!response.ok) throw new Error("Erro no download")
 
-    const reader = response.body?.getReader()
+    let reader: ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>> | undefined | null = response.body?.getReader()
     if (!reader) throw new Error('Erro no download')
-
     while (true) {
+      if(isPause.value){
+        await reader.cancel()
+        reader.releaseLock()
+        reader = null
+        break;
+      }
       const { done, value } = await reader.read()
       if (done) break
       chunks.value.push(value)
       receivedLength.value += value.length
     }
+    if(isPause.value) return 
+    const blob = new Blob(chunks.value as BlobPart[],{type:'video/mp4'})
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'video.mp4'
+    a.click()
   } catch (error) {
     console.log(error)
     downloadError.value = error instanceof Error ? error.message : 'Erro desconhecido no download'
@@ -50,10 +65,12 @@ const download = async ()=>{
   
 }
 
-const reset  = () =>{
-  chunks.value = []
-  receivedLength.value = 0
+const restartDownload = () =>{
+  isPause.value = false
+  download()
 }
+
+
 </script>
 <template>
   <div class="min-h-screen flex flex-col items-center justify-center bg-gray-900 p-4 gap-6">
@@ -95,6 +112,21 @@ const reset  = () =>{
       <UButton color="success" size="xl" class="px-12 py-3 text-lg font-semibold" @click="download">
         Iniciar Download
       </UButton>
+
+      <div class="flex gap-4">
+        <UButton 
+        color="warning" size="lg" icon="i-heroicons-pause-20-solid" class="px-8 py-2 text-base font-semibold"
+          :disabled="receivedLength === 0" @click="isPause = true"
+          >
+          Pausar
+        </UButton>
+
+        <UButton 
+        color="primary" size="lg" icon="i-heroicons-play-20-solid" class="px-8 py-2 text-base font-semibold"
+          :disabled="receivedLength === 0 || !isPause" @click="restartDownload">
+          Retomar
+        </UButton>
+      </div>
     </template>
   </div>
 </template>
